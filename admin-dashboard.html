@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4eee3">
+  <meta name="robots" content="noindex">
+  <title>Admin Dashboard — Pramudito</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="dashboard.css">
+  <style>
+    .admin-topbar {
+      background: #2a2a2a;
+      color: white;
+      padding: 12px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+    }
+
+    .admin-topbar a {
+      color: #fff;
+      text-decoration: none;
+      margin-left: 20px;
+    }
+
+    .admin-topbar a:hover {
+      text-decoration: underline;
+    }
+
+    .editor-status {
+      padding: 12px 20px;
+      background: #f0f0f0;
+      border-bottom: 1px solid #ddd;
+      font-size: 13px;
+      color: #666;
+    }
+
+    .save-indicator {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ccc;
+      margin-right: 6px;
+      animation: pulse 2s infinite;
+    }
+
+    .save-indicator.saved {
+      background: #22c55e;
+      animation: none;
+    }
+
+    .save-indicator.error {
+      background: #ef4444;
+      animation: none;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+  </style>
+</head>
+<body>
+  <div class="admin-topbar">
+    <div>
+      <strong>Pramudito Admin</strong> — Dashboard Editor
+    </div>
+    <div>
+      <a href="/" target="_blank">Lihat Situs</a>
+      <a href="/admin/logout">Keluar</a>
+    </div>
+  </div>
+
+  <div class="editor-status">
+    <span class="save-indicator saved"></span>
+    Status: Ready to edit
+  </div>
+
+  <main class="dashboard-shell shell" id="editor" tabindex="-1">
+    <div id="dashboard-root">
+      <header class="dashboard-heading">
+        <div>
+          <h1>Kelola Konten Pramudito</h1>
+          <p class="dashboard-heading__lead">Edit teks, unggah gambar, dan kelola data situs. Semua perubahan disimpan otomatis.</p>
+        </div>
+      </header>
+
+      <div class="dashboard-layout">
+        <aside class="dashboard-sidebar" aria-label="Alat dashboard">
+          <nav class="dashboard-nav" id="page-picker" aria-label="Pilih bagian">
+            <button class="dashboard-nav-item active" data-section="brand">
+              Brand & Umum
+            </button>
+            <button class="dashboard-nav-item" data-section="tentang">
+              Tentang
+            </button>
+            <button class="dashboard-nav-item" data-section="fokus">
+              Bidang Usaha
+            </button>
+            <button class="dashboard-nav-item" data-section="proyek">
+              Kegiatan Usaha
+            </button>
+            <button class="dashboard-nav-item" data-section="kontak">
+              Kontak
+            </button>
+          </nav>
+
+          <details class="dashboard-tools">
+            <summary>Pengaturan & Cadangan</summary>
+            <div class="dashboard-sidebar__actions">
+              <button class="dashboard-button dashboard-button--secondary" id="export-button" type="button">
+                Ekspor Cadangan
+              </button>
+              <button class="dashboard-button dashboard-button--secondary" id="import-button" type="button">
+                Impor Cadangan
+              </button>
+              <input id="backup-file" class="dashboard-upload__input" type="file" accept="application/json,.json">
+            </div>
+
+            <form id="password-form" style="margin-top: 20px;">
+              <label class="dashboard-input-wrap">
+                <span>Password Saat Ini</span>
+                <input class="dashboard-input" name="current" type="password" required>
+              </label>
+              <label class="dashboard-input-wrap">
+                <span>Password Baru (minimal 8 karakter)</span>
+                <input class="dashboard-input" name="new" type="password" minlength="8" required>
+              </label>
+              <button class="dashboard-button dashboard-button--secondary" type="submit">
+                Ganti Password
+              </button>
+              <p class="dashboard-help" id="password-status" role="status"></p>
+            </form>
+          </details>
+        </aside>
+
+        <section class="dashboard-editor" aria-labelledby="editor-title">
+          <div class="dashboard-editor__heading">
+            <h2 id="editor-title" data-section-title>Brand & Umum</h2>
+          </div>
+
+          <div id="editor-fields"></div>
+
+          <div class="dashboard-savebar">
+            <p class="dashboard-status" id="save-status" role="status" aria-live="polite">
+              <span class="save-indicator saved"></span>
+              Siap
+            </p>
+            <a class="dashboard-button dashboard-button--secondary" id="preview-link" href="/" target="_blank" rel="noopener">
+              Lihat Situs
+            </a>
+            <button class="dashboard-button dashboard-button--primary" id="save-button" type="button" disabled>
+              Simpan Perubahan
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ====================================================================
+    // Admin Dashboard Controller
+    // ====================================================================
+
+    class AdminDashboard {
+      constructor() {
+        this.content = {};
+        this.currentSection = 'brand';
+        this.unsavedChanges = false;
+        this.init();
+      }
+
+      async init() {
+        await this.loadContent();
+        this.setupEventListeners();
+        this.renderSection(this.currentSection);
+      }
+
+      async loadContent() {
+        try {
+          const response = await fetch('/api/admin/content');
+          this.content = await response.json();
+        } catch (error) {
+          console.error('Failed to load content:', error);
+          this.showStatus('Error loading content', 'error');
+        }
+      }
+
+      setupEventListeners() {
+        // Section navigation
+        document.querySelectorAll('[data-section]').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            document.querySelectorAll('[data-section]').forEach(b => b.classList.remove('active'));
+            e.target.classList.add('active');
+            this.currentSection = e.target.dataset.section;
+            this.renderSection(this.currentSection);
+          });
+        });
+
+        // Save button
+        document.getElementById('save-button').addEventListener('click', () => this.saveContent());
+
+        // Export backup
+        document.getElementById('export-button').addEventListener('click', () => this.exportBackup());
+
+        // Import backup
+        document.getElementById('import-button').addEventListener('click', () => {
+          document.getElementById('backup-file').click();
+        });
+
+        document.getElementById('backup-file').addEventListener('change', (e) => this.importBackup(e));
+
+        // Password change
+        document.getElementById('password-form').addEventListener('submit', (e) => this.changePassword(e));
+
+        // Track changes
+        document.addEventListener('input', () => {
+          this.unsavedChanges = true;
+          document.getElementById('save-button').disabled = false;
+        });
+      }
+
+      renderSection(section) {
+        const title = document.querySelector('[data-section-title]');
+        const fieldsContainer = document.getElementById('editor-fields');
+        
+        const sectionNames = {
+          brand: 'Brand & Umum',
+          tentang: 'Tentang',
+          fokus: 'Bidang Usaha',
+          proyek: 'Kegiatan Usaha',
+          kontak: 'Kontak'
+        };
+
+        title.textContent = sectionNames[section] || section;
+        fieldsContainer.innerHTML = '';
+
+        // Simple JSON editor
+        const data = this.content[section] || {};
+        
+        for (const [key, value] of Object.entries(data)) {
+          const fieldHTML = this.createField(section, key, value);
+          fieldsContainer.appendChild(fieldHTML);
+        }
+
+        // Add new field button
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'dashboard-button dashboard-button--quiet';
+        addBtn.textContent = '+ Tambah Field';
+        addBtn.addEventListener('click', () => this.addField(section));
+        fieldsContainer.appendChild(addBtn);
+      }
+
+      createField(section, key, value) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'dashboard-input-wrap';
+
+        const label = document.createElement('label');
+        label.textContent = key;
+        wrapper.appendChild(label);
+
+        let input;
+        if (typeof value === 'object') {
+          input = document.createElement('textarea');
+          input.value = JSON.stringify(value, null, 2);
+          input.rows = 6;
+        } else {
+          input = document.createElement('input');
+          input.type = 'text';
+          input.value = value;
+        }
+
+        input.className = 'dashboard-input';
+        input.dataset.section = section;
+        input.dataset.key = key;
+
+        wrapper.appendChild(input);
+        return wrapper;
+      }
+
+      addField(section) {
+        const name = prompt('Field name:');
+        if (!name) return;
+
+        if (!this.content[section]) this.content[section] = {};
+        this.content[section][name] = '';
+        this.renderSection(section);
+      }
+
+      async saveContent() {
+        // Collect form data
+        document.querySelectorAll('.dashboard-input').forEach(input => {
+          const section = input.dataset.section;
+          const key = input.dataset.key;
+          
+          if (!this.content[section]) this.content[section] = {};
+          
+          try {
+            this.content[section][key] = JSON.parse(input.value);
+          } catch {
+            this.content[section][key] = input.value;
+          }
+        });
+
+        try {
+          const response = await fetch('/api/admin/content', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(this.content)
+          });
+
+          if (response.ok) {
+            this.unsavedChanges = false;
+            document.getElementById('save-button').disabled = true;
+            this.showStatus('Konten berhasil disimpan', 'saved');
+          }
+        } catch (error) {
+          console.error('Save failed:', error);
+          this.showStatus('Gagal menyimpan', 'error');
+        }
+      }
+
+      exportBackup() {
+        const data = JSON.stringify(this.content, null, 2);
+        const blob = new Blob([data], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `pramudito-backup-${new Date().toISOString().split('T')[0]}.json`;
+        a.click();
+      }
+
+      async importBackup(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = async (event) => {
+          try {
+            this.content = JSON.parse(event.target.result);
+            await this.saveContent();
+            this.renderSection(this.currentSection);
+            this.showStatus('Cadangan berhasil diimpor', 'saved');
+          } catch (error) {
+            console.error('Import failed:', error);
+            this.showStatus('Gagal mengimpor cadangan', 'error');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      async changePassword(e) {
+        e.preventDefault();
+
+        const current = document.querySelector('[name="current"]').value;
+        const newPwd = document.querySelector('[name="new"]').value;
+
+        try {
+          const response = await fetch('/api/admin/password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              current_password: current,
+              new_password: newPwd
+            })
+          });
+
+          const result = await response.json();
+          
+          if (response.ok) {
+            document.getElementById('password-form').reset();
+            this.showStatus('Password berhasil diubah', 'saved', 'password-status');
+          } else {
+            this.showStatus(result.error || 'Gagal mengubah password', 'error', 'password-status');
+          }
+        } catch (error) {
+          console.error('Password change failed:', error);
+          this.showStatus('Gagal mengubah password', 'error', 'password-status');
+        }
+      }
+
+      showStatus(message, type = 'info', elementId = 'save-status') {
+        const el = document.getElementById(elementId);
+        const indicator = el.querySelector('.save-indicator') || document.createElement('span');
+        
+        if (!el.querySelector('.save-indicator')) {
+          indicator.className = 'save-indicator';
+          el.prepend(indicator);
+        }
+
+        indicator.className = `save-indicator ${type}`;
+        el.textContent = message;
+        el.prepend(indicator);
+      }
+    }
+
+    // Initialize when page loads
+    document.addEventListener('DOMContentLoaded', () => {
+      new AdminDashboard();
+    });
+  </script>
+</body>
+</html>

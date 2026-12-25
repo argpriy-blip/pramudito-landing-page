@@ -19,16 +19,23 @@ def build_s20():
     
     # Files to include (whitelist)
     files_to_include = [
+        # Backend
+        'app.py',
+        'requirements.txt',
+        # Public pages
         'index.html',
-        'dashboard.html',
-        'dashboard.css',
-        'dashboard.js',
         'tentang.html',
         'fokus.html',
         'proyek.html',
         'kontak.html',
+        # Admin
+        'admin-login.html',
+        'admin-dashboard.html',
+        # Styles & scripts
         'styles.css',
+        'dashboard.css',
         'main.js',
+        'dashboard.js',
         'site-data.js',
     ]
     
