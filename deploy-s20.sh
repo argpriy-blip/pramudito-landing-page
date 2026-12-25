@@ -1,16 +1,19 @@
 #!/bin/bash
 # Deploy script untuk S20 Hosting Panel
 # Run di S20 phone via SSH
+# Deploys Pramudito as Python Flask app
 
 set -e
 
-echo "🚀 Starting S20 deployment..."
+echo "🚀 Starting S20 deployment (Python app)..."
 
 # Configuration
 PANEL_URL="http://127.0.0.1:8600"
 ZIP_FILE="/tmp/pramudito-s20.zip"
 SITE_SLUG="pramudito-id"
 DOMAIN="pramudito.id"
+RUNTIME="python"
+ENTRYPOINT="app.py"
 
 # Check ZIP exists
 if [ ! -f "$ZIP_FILE" ]; then
@@ -27,11 +30,12 @@ curl -s -X POST "$PANEL_URL/api/sites/$SITE_SLUG/delete" \
 
 sleep 2
 
-# Upload new ZIP
-echo "→ Uploading new ZIP..."
+# Upload new ZIP as Python app
+echo "→ Uploading new ZIP (Python runtime)..."
 curl -s -F "file=@$ZIP_FILE" \
      -F "slug=$SITE_SLUG" \
-     -F "runtime=static" \
+     -F "runtime=$RUNTIME" \
+     -F "entrypoint=$ENTRYPOINT" \
      "$PANEL_URL/api/sites/upload" > /dev/null
 
 sleep 3
@@ -46,16 +50,31 @@ sleep 2
 echo "→ Online-kan domain..."
 curl -s -X POST "$PANEL_URL/api/sites/$SITE_SLUG/online" > /dev/null
 
-sleep 2
+sleep 3
 
-# Verify
+# Verify site is running
 echo "→ Verifying deployment..."
-STATUS=$(curl -s "$PANEL_URL/api/health" | grep -o '"status":"[^"]*"' | head -1)
-echo "   Panel status: $STATUS"
+MAX_RETRIES=5
+RETRY_COUNT=0
+
+while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
+  if curl -s http://127.0.0.1:8710 > /dev/null 2>&1 || \
+     curl -s http://127.0.0.1:8711 > /dev/null 2>&1 || \
+     curl -s http://127.0.0.1:8715 > /dev/null 2>&1; then
+    echo "   ✓ Site responding"
+    break
+  fi
+  RETRY_COUNT=$((RETRY_COUNT + 1))
+  if [ $RETRY_COUNT -lt $MAX_RETRIES ]; then
+    echo "   Wait... (attempt $RETRY_COUNT/$MAX_RETRIES)"
+    sleep 2
+  fi
+done
 
 echo ""
 echo "✅ Deployment complete!"
 echo "   Site: $SITE_SLUG"
 echo "   Domain: https://$DOMAIN"
-echo "   Local: http://127.0.0.1:8715"
+echo "   Dashboard: https://$DOMAIN/admin/login"
+echo "   Default user: pramudito"
 
