@@ -1,0 +1,49 @@
+name: Auto Deploy to S20
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+      
+      - name: Build ZIP
+        run: python3 build-s20.py
+      
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.S20_DEPLOY_KEY }}" > ~/.ssh/s20-deploy
+          chmod 600 ~/.ssh/s20-deploy
+          ssh-keyscan -p 8022 192.168.0.101 >> ~/.ssh/known_hosts 2>/dev/null || true
+      
+      - name: Upload ZIP to S20
+        run: |
+          scp -i ~/.ssh/s20-deploy -P 8022 \
+              dist/pramudito-s20.zip \
+              root@192.168.0.101:/tmp/
+      
+      - name: Deploy on S20
+        run: |
+          ssh -i ~/.ssh/s20-deploy -p 8022 root@192.168.0.101 << 'DEPLOY'
+          cd /tmp
+          
+          # Kill previous deployment script if running
+          pkill -f "deploy-s20" || true
+          
+          # Run deployment
+          bash deploy-s20.sh
+          
+          echo "✅ Deployment complete"
+          DEPLOY
+
