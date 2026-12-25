@@ -1,4 +1,4 @@
-name: Auto Deploy to S20
+name: Auto Deploy to S20 (Python App)
 
 on:
   push:
@@ -17,12 +17,14 @@ jobs:
         with:
           python-version: '3.9'
       
-      - name: Build ZIP
-        run: python3 build-s20.py
-      
-      - name: Setup SSH & sshpass
+      - name: Build ZIP for S20
         run: |
-          apt-get update && apt-get install -y sshpass
+          echo "🔨 Building Pramudito deployment..."
+          python3 build-s20.py
+      
+      - name: Setup SSH
+        run: |
+          apt-get update && apt-get install -y sshpass > /dev/null 2>&1
           mkdir -p ~/.ssh
           ssh-keyscan -p 8022 192.168.0.101 >> ~/.ssh/known_hosts 2>/dev/null || true
       
@@ -30,17 +32,20 @@ jobs:
         env:
           SSHPASS: ${{ secrets.S20_SSH_PASSWORD }}
         run: |
+          echo "📤 Uploading to S20..."
           sshpass -e scp -o StrictHostKeyChecking=no -P 8022 \
               dist/pramudito-s20.zip \
               root@192.168.0.101:/tmp/
+          echo "✓ Upload complete"
       
       - name: Deploy on S20
         env:
           SSHPASS: ${{ secrets.S20_SSH_PASSWORD }}
         run: |
+          echo "🚀 Deploying to S20..."
           sshpass -e ssh -o StrictHostKeyChecking=no -p 8022 root@192.168.0.101 << 'DEPLOY'
           cd /tmp
           bash deploy-s20.sh
-          echo "✅ Deployment complete"
           DEPLOY
+          echo "✅ GitHub Actions deployment complete"
 
