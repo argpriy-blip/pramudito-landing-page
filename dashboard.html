@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f1f4f6">
+  <title>Dashboard konten — Pramudito</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body class="dashboard-page">
+  <a class="skip-link" href="#editor">Lewati ke editor</a>
+  <header class="dashboard-topbar">
+    <div class="shell dashboard-topbar__inner">
+      <a class="dashboard-brand" href="index.html">
+        <span class="dashboard-brand__mark" aria-hidden="true">P</span>
+        <span><strong>Pramudito</strong><small>Editor situs</small></span>
+      </a>
+      <a class="dashboard-back" href="index.html">Kembali ke situs <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main class="dashboard-shell shell" id="editor" tabindex="-1">
+    <section class="dashboard-local-notice" id="local-only" hidden>
+      <h1>Dashboard ini hanya aktif di localhost.</h1>
+      <p>Buka prototipe melalui <code>http://localhost:4173/dashboard.html</code>. Dashboard ini belum dilindungi login dan tidak boleh diunggah ke hosting publik.</p>
+    </section>
+
+    <div id="dashboard-root" data-dashboard-root hidden>
+      <header class="dashboard-heading">
+        <div>
+          <h1>Ubah isi situs.</h1>
+          <p class="dashboard-heading__lead">Edit teks per halaman dan ganti gambar. Perubahan tersimpan di browser ini saja.</p>
+        </div>
+        <div class="dashboard-status" id="save-status" role="status" aria-live="polite">Belum ada perubahan.</div>
+      </header>
+
+      <aside class="dashboard-callout" aria-label="Informasi penyimpanan lokal">
+        <strong>Catatan penyimpanan lokal</strong>
+        <p>Perubahan hanya muncul di browser dan perangkat ini. Belum tersimpan ke server atau situs publik. Simpan cadangan sebelum menghapus data browser.</p>
+      </aside>
+
+      <div class="dashboard-layout">
+        <aside class="dashboard-sidebar" aria-label="Alat dashboard">
+          <label class="dashboard-field dashboard-field--select" for="page-picker">
+            <span>Pilih bagian</span>
+            <select id="page-picker">
+              <option value="umum">Umum</option>
+              <option value="index">Beranda</option>
+              <option value="tentang">Tentang</option>
+              <option value="fokus">Fokus</option>
+              <option value="proyek">Proyek</option>
+              <option value="kontak">Kontak</option>
+              <option value="aset">Aset gambar</option>
+            </select>
+          </label>
+          <div class="dashboard-sidebar__actions">
+            <button class="dashboard-button dashboard-button--primary" id="save-button" type="button">Simpan perubahan</button>
+            <button class="dashboard-button dashboard-button--primary" id="save-reload-button" type="button" title="Simpan dan reload preview">Simpan & reload preview</button>
+            <a class="dashboard-button dashboard-button--secondary" id="preview-link" href="index.html" target="_blank" rel="noopener">Buka preview halaman</a>
+            <button class="dashboard-button dashboard-button--secondary" id="export-button" type="button">Ekspor cadangan</button>
+            <label class="dashboard-button dashboard-button--secondary dashboard-file-button" for="backup-file">Impor cadangan JSON</label>
+            <input id="backup-file" class="sr-only" type="file" accept="application/json,.json">
+            <button class="dashboard-button dashboard-button--quiet" id="reset-button" type="button">Kembalikan ke konten awal</button>
+          </div>
+          <p class="dashboard-help">Untuk menerbitkan perubahan ke situs online nanti, perlu penyimpanan dan akses admin di server.</p>
+        </aside>
+
+        <section class="dashboard-editor" aria-labelledby="editor-title">
+          <div class="dashboard-editor__heading">
+            <div>
+              <h2 id="editor-title">Umum</h2>
+            </div>
+          </div>
+          <div id="asset-manager" hidden></div>
+          <div id="editor-fields"></div>
+          <div class="dashboard-editor__footer">
+            <button class="dashboard-button dashboard-button--primary" id="save-button-bottom" type="button">Simpan perubahan</button>
+            <p>Setelah disimpan, muat ulang halaman preview untuk melihat hasilnya.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <noscript><p class="shell dashboard-noscript">Aktifkan JavaScript untuk memakai editor ini.</p></noscript>
+  <script src="site-data.js" defer></script>
+  <script src="dashboard.js" defer></script>
+</body>
+</html>
